@@ -1,43 +1,19 @@
-import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
-import ts from 'typescript';
-import * as effort from '../lib/study-effort.ts';
-
-// Exercise the hook's clock and event logic without browser automation or a real account.
-let now = Math.floor(Date.now() / 15000) * 15000, cleanup, currentStatus;
-const document = new EventTarget(), window = new EventTarget(), timers = new Map(), requests = [];
-document.visibilityState = 'visible'; document.hasFocus = () => true;
-window.setInterval = (fn, ms) => { timers.set(ms, fn); return ms; };
-const react = { useRef: current => ({ current }), useState: value => [value, next => { currentStatus = next; }], useEffect: fn => { cleanup = fn(); } };
-const exports = {};
-const context = vm.createContext({ exports, require: id => id === 'react' ? react : effort, document, window, Date: class extends Date { static now() { return now; } }, crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000001' }, clearInterval: id => timers.delete(id), Element: class {}, fetch: async (_url, init) => { requests.push(JSON.parse(init.body)); return { ok: true }; } });
-vm.runInContext(ts.transpileModule(fs.readFileSync('lib/use-study-effort.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, context);
-const controls = exports.useStudyEffort('course', 1, ['slides', 'study']);
-const tick = () => { now += 1000; timers.get(1000)(); };
-const sync = async () => { await timers.get(15000)(); await Promise.resolve(); await Promise.resolve(); };
-for (let i=0; i<5; i++) tick();
-await sync(); assert.equal(requests.length, 0, 'No time before a document renders');
-const rendered = new Event('learning-reading-ready'); rendered.detail = { assetId: 'slides' }; window.dispatchEvent(rendered);
-for (let i=0; i<15; i++) tick();
-await sync(); assert.equal(currentStatus, 'reading');
-assert.equal(requests[0].ticks.reduce((s,t)=>s+t.activeMs,0),15000);
-const beforeHidden=requests.length;
-document.visibilityState='hidden';
-for (let i=0; i<60; i++) tick();
-await sync(); assert.equal(requests.length, beforeHidden, 'Background time excluded');
-document.visibilityState='visible'; document.hasFocus=()=>false;
-for (let i=0; i<5; i++) tick();
-await sync(); assert.equal(requests.length,beforeHidden,'Unfocused window excluded');
-document.hasFocus=()=>true;
-for (let i=0; i<60; i++) tick();
-assert.equal(currentStatus,'paused','Two idle minutes pauses the clock');
-await sync();
-const beforeIdle=requests.length;
-for (let i=0; i<30; i++) tick();
-await sync(); assert.equal(requests.length,beforeIdle,'No extra time while idle');
-controls.resume(); for(let i=0;i<10;i++)tick(); await sync();
-assert.equal(currentStatus,'reading'); assert.ok(requests.length>beforeIdle);
-assert.ok(requests.every(r=>r.sessionId===requests[0].sessionId),'Resuming does not inflate session count');
-cleanup();
-console.log('Tracker checks passed: document readiness, visible/focused window, idle pause, resume and stable session identity.');
+import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import * as effort from '../lib/study-effort.ts';import * as timeline from '../lib/effort-timeline.ts';
+const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
+function harness(mobile=false){
+ const base=Math.floor(Date.now()/15000)*15000+7000,state={mono:0,status:'loading',cleanup:null,requests:[],clockReads:0,defer:false,release:null},document=new EventTarget(),window=new EventTarget(),timers=new Map(),stored=new Map();document.visibilityState='visible';document.hasFocus=()=>!mobile;window.setInterval=(fn,ms)=>{timers.set(ms,fn);return ms};
+ const react={useRef:current=>({current}),useState:value=>[value,next=>{state.status=next}],useEffect:fn=>{state.cleanup=fn()}};const exports={};
+ const context=vm.createContext({exports,require:id=>id==='react'?react:id.includes('effort-timeline')?timeline:effort,document,window,Event,performance:{now:()=>state.mono},navigator:{userAgent:mobile?'Mozilla Android':'Desktop'},Date:class extends Date{static now(){return base+state.mono+3600000}},crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},clearInterval:id=>timers.delete(id),Element:class{},fetch:async(url,init={})=>{
+  if(url.includes('clock=1')){state.clockReads++;return{ok:true,json:async()=>({serverNow:base+state.mono})}}
+  const batch=JSON.parse(init.body);state.requests.push(batch);assert.ok(!batch.ticks.length||effort.validEffortTicks(batch.ticks,base+state.mono),'Every upload is valid against server time, even when device Date is wrong');assert.ok(timeline.validStudySpans(batch.spans,base+state.mono));for(const t of batch.ticks)stored.set(t.bucketStart,Math.max(stored.get(t.bucketStart)??0,t.activeMs));if(state.defer){state.defer=false;return await new Promise(resolve=>{state.release=()=>resolve({ok:true})})}return{ok:true};
+ }});vm.runInContext(ts.transpileModule(fs.readFileSync('lib/use-study-effort.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,context);const controls=exports.useStudyEffort('course',1,['slides']);
+ return{state,document,window,controls,timers,total:()=>[...stored.values()].reduce((a,b)=>a+b,0),tick:ms=>{state.mono+=ms;timers.get(1000)?.()},sync:async()=>{timers.get(15000)?.();await settle()},ready:()=>{const e=new Event('learning-reading-ready');e.detail={assetId:'slides'};window.dispatchEvent(e)}};
+}
+const h=harness();await settle();assert.equal(h.state.clockReads,1);for(let i=0;i<5;i++)h.tick(1000);await h.sync();assert.equal(h.total(),0,'No time before the document renders');h.ready();for(let i=0;i<20;i++)h.tick(1000);h.state.mono+=250;h.document.visibilityState='hidden';h.document.dispatchEvent(new Event('visibilitychange'));await settle();assert.equal(h.total(),20250,'Visibility transition includes only the last foreground fraction');const foreground=h.total();for(let i=0;i<60;i++)h.tick(1000);await h.sync();assert.equal(h.total(),foreground,'Background time excluded');
+h.document.visibilityState='visible';h.document.hasFocus=()=>false;h.document.dispatchEvent(new Event('visibilitychange'));await settle();for(let i=0;i<5;i++)h.tick(1000);h.window.dispatchEvent(new Event('pagehide'));await settle();assert.equal(h.total(),foreground,'Unfocused desktop time excluded');h.document.hasFocus=()=>true;h.window.dispatchEvent(new Event('focus'));await settle();for(let i=0;i<130;i++)h.tick(1000);h.window.dispatchEvent(new Event('pagehide'));await settle();assert.equal(h.total()-foreground,120000,'Idle limit is exact and includes the final valid second');assert.equal(h.state.status,'paused');
+const beforeSleep=h.total();h.tick(3600000);await h.sync();assert.equal(h.total(),beforeSleep,'A suspended timer cannot turn sleep into study time');h.window.dispatchEvent(new Event('pageshow'));await settle();h.controls.resume();await settle();h.tick(4000);h.window.dispatchEvent(new Event('pagehide'));await settle();assert.equal(h.total()-beforeSleep,4000,'A short foreground timer delay is counted');
+h.controls.resume();await settle();for(let i=0;i<20;i++)h.tick(1000);h.state.defer=true;await h.sync();assert.ok(h.state.release);const uploads=h.state.requests.length;h.state.mono+=400;h.state.cleanup();h.state.release();await settle();assert.ok(h.state.requests.length>uploads,'Cleanup drains the final partial bucket after the in-flight upload');assert.ok(h.state.requests.every(r=>r.sessionId===h.state.requests[0].sessionId));assert.equal(h.timers.size,0);
+const m=harness(true);await settle();m.ready();for(let i=0;i<15;i++)m.tick(1000);m.window.dispatchEvent(new Event('pagehide'));await settle();assert.equal(m.total(),15000,'Visible Android/tablet readers are not blocked by unreliable document focus');m.state.cleanup();await settle();
+const p=harness();await settle();p.ready();p.tick(1000);p.document.visibilityState='hidden';p.document.dispatchEvent(new Event('visibilitychange'));await settle();p.tick(1000);p.document.visibilityState='visible';p.document.dispatchEvent(new Event('visibilitychange'));await settle();p.tick(1000);p.window.dispatchEvent(new Event('pagehide'));await settle();
+const periods=new Map(p.state.requests.flatMap(batch=>batch.spans).map(span=>[span.number,span]));assert.equal(periods.size,2,'A one-second pause inside one bucket creates two separate periods');const [a,b]=[...periods.values()];assert.equal(a.lastAt-a.firstAt,1000);assert.equal(b.firstAt-a.lastAt,1000);assert.equal(b.lastAt-b.firstAt,1000);p.state.cleanup();await settle();
+console.log('Tracker checks passed: server time with a one-hour-wrong device clock, visibility fractions, focus/mobile behavior, idle boundaries, jitter/sleep, resume, final in-flight drain, retries and stable sessions.');

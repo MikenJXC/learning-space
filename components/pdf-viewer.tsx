@@ -39,17 +39,21 @@ export function PdfViewer({ asset, variant }: { asset: LibraryAsset; variant: "d
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
-    let task: ReturnType<typeof import("pdfjs-dist").getDocument> | undefined;
+    let task: ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument> | undefined;
     void (async () => {
       try {
         const [response, pdfjs] = await Promise.all([
-          fetch(asset.url, {signal: controller.signal}), import("pdfjs-dist"),
+          fetch(asset.url, {signal: controller.signal}), import("pdfjs-dist/legacy/build/pdf.mjs"),
         ]);
         if (!response.ok) throw new Error(t("PDF 读取失败"));
         const data = new Uint8Array(await response.arrayBuffer());
         if (cancelled) return;
-        pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-        task = pdfjs.getDocument({data});
+        // Use matching compatibility builds in both contexts. The modern build
+        // depends on APIs absent from some mobile/WebView browser engines.
+        const resources = `/pdfjs/${pdfjs.version}/`;
+        pdfjs.GlobalWorkerOptions.workerSrc = `${resources}pdf.worker.min.mjs`;
+        task = pdfjs.getDocument({data, cMapUrl: `${resources}cmaps/`, cMapPacked: true,
+          standardFontDataUrl: `${resources}standard_fonts/`, wasmUrl: `${resources}wasm/`});
         const document = await task.promise;
         if (cancelled) { await document.destroy(); return; }
         documentRef.current = document;

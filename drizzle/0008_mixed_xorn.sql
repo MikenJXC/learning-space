@@ -1,0 +1,1 @@
+ALTER TABLE `notebooks` ADD `document_ids` text;

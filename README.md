@@ -9,14 +9,42 @@ An English / Simplified Chinese study platform for organizing course files by co
 - Username/password registration, sign-in and account settings; passwords require 9–128 characters.
 - A course/chapter matrix with expandable chapters, recoverable course deletion, uploads and downloads.
 - PPTX, PDF and DOCX readers; slide zoom, fit-to-window and saved reading progress.
+- Per-page PNG/JPG replacements for PPTX preview errors, shared across your devices without modifying the original deck.
 - Responsive mobile/tablet/desktop layouts. Mobile uses one reading panel instead of side-by-side mode.
 - English/Chinese language switch with browser-language detection and local preference storage.
+- Personal effort dashboard with active study time, sessions, study calendar, hourly distribution and per-course progress.
+- Daily study timeline: four six-hour rows, per-day total, date selection and detailed hour views. The original rolling last-60-minute view remains available. Hover, tap or use Tab to inspect start/end times and durations. The snapshot stays fixed while viewing; historical estimates are distinguished from precise start/stop periods.
+- Touch-friendly notebook editing menu with a single dismissible popup; desktop native editing shortcuts remain available.
+- Study timing uses a server-synchronized monotonic clock, flushes the final interval after pending uploads, and separates footprints after long pauses. New records preserve observed start/end times; legacy times are marked approximate. Overnight footprints show both dates using the same displayed statistics timezone.
+- 34 lifetime achievements for focused time, learning days, streaks, reading, notes and course exploration. Quiet, dismissible celebrations last 4.2 seconds, with brief effects that respect reduced-motion preferences.
+- A compact reading workbench: drag the top open buttons to reorder slides, study documents and notes, with no separate drag or paging row.
+- Automatic layout: one open window fills the area; desktop/tablet show up to two panes and phones show one. Additional windows are reached with inline navigation. No manual split button is needed.
+- One private notebook per slide file, with automatic saving, local draft recovery, conflict-safe cloud merging and Markdown export.
+- A mind map image window: upload/replace/download a PNG or JPG per slide file, with fit-to-window, zoom and panning. Three primary window buttons are separated from appended extension buttons; drag an extension onto a primary button to swap their slots.
+
+学习文档列表始终显示当前章节的全部学习文档。笔记仅按当前课程、章节中的 PPT 独立保存；切换学习文档不会更换笔记，也没有文档关联或筛选设置。
+
+阅读台可打开 PPT、学习文档、学习笔记与思维导图。顶部前三个位置之间保留原来的拖动排序；第三个位置后有竖线，新增窗口类型默认接在右侧。将右侧按钮拖到左侧任一按钮上，会精确交换两者位置并打开换入的窗口，被换出的窗口保留阅读位置或草稿。触屏拖动与 Alt+左右方向键也可调整。单窗口自动铺满；电脑和平板最多同时显示两个窗口，手机显示一个。前三个窗口都打开时，在同一排按钮内切换。
+
+每份 PPT 独立保存笔记和一张思维导图图片，互不绑定学习文档选择。思维导图支持上传、更换、下载 PNG/JPG（最多16 MB）、等比缩放、适合窗口和放大后拖动浏览；当前版本不自动生成导图。窗口顺序为当前设备、当前账号的本地偏好，图片则存到账号私有的 D1/R2，其他设备可读取。删除原 PPT 会同时清理其导图；软删除课程保留导图以便恢复。
+
+笔记每 1.5 秒尝试保存，未同步的文本会暂存本机；多窗口冲突时可先导出，再合并保留双方内容。删除原 PPT 会同时删除其笔记；软删除课程则保留这些数据以便恢复。已应用的历史数据库迁移保持不变。
 
 课程名、文件名及课件正文保留原文，语言切换只翻译网站界面。AI 批注和自动生成学习文档尚未实现。
 
 Course names, filenames and uploaded document content remain in their original language. AI annotation and note generation are not implemented yet.
 
+PPTX 某一页预览错位、缺失公式或图片时，可点击缩放工具栏的图片按钮，上传 PowerPoint 中正确显示的完整单页 PNG/JPG（最多 16 MB）。该页会优先使用截图并按窗口等比缩放，其他页面仍使用原预览；可随时恢复原始预览。原文件下载、笔记和阅读进度不受替换操作影响。图片按账号、课件和页码单独保存到 R2，手机和电脑读取同一份图片。网站不会自动判断公式是否正确，替换图需要人工核对完整性。
+
+## Daily study timeline / 每日学习时间线
+
+努力成果页默认以本机时区显示一天的00:00–24:00，分成四行，每行六小时，统计全天及各时段的有效学习时间。可选择日期、查看任意一小时，并保留进入页面前最近60分钟的原视图。悬停、点按或用Tab键选中蓝色线段，可查看起止时间和时长；暂停间隙保留，多窗口重叠时段去重，旧记录以浅蓝色标为估算。记录截至打开页面时，停留期间时间线保持静止。
+
+This repository sync contains the source deployed as version 40 (Sites source commit `5a7260c1c68292b6052536c995dcc6be66395978`). Runtime secrets, uploaded files, replacement slide images and account data remain outside the repository.
+
 ## Run locally / 本地运行
+
+“小小里程碑”按全部历史记录计算，共34项，支持筛选、进展和永久保存已获徽章；不受统计日期范围影响。旧记录首次汇总时只弹出一个合并提醒，之后同一成就跨窗口、跨设备不会重复提醒。提醒无声，约4.2秒自动消退，彩屑约1秒结束，可立即关闭；系统设置减少动态效果时关闭动画。阅读到末尾只代表阅读位置，不代表掌握知识。
 
 Requires Node.js 22.13+ and npm.
 
@@ -47,6 +75,14 @@ Deployment requires your own Site project and its DB/R2 bindings. This checkout'
 node node_modules/typescript/bin/tsc --noEmit
 node scripts/test-i18n.mjs
 node scripts/test-slide-frame.mjs
+node scripts/test-workbench.mjs
+node scripts/test-effort.mjs
+node scripts/test-effort-tracker.mjs
+node scripts/test-effort-timeline.mjs
+node scripts/test-effort-timeline-api.mjs
+node scripts/test-library-copy.mjs
+node scripts/test-note-editing.mjs
+node scripts/test-achievements.mjs
 ```
 
 ## Framework and hosting reference

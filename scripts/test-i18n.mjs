@@ -16,7 +16,7 @@ assert.equal(translate('en','学习文档（{0}份）',{'0':3}), 'Study document
 assert.equal(translate('en','已选 {0} 份学习文档',{'0':2}), '2 study documents selected');
 assert.match(translate('en','密码需要 9–128 个字符，建议使用长口令；不要使用其他网站的密码'), /9–128/);
 const pages = ['app/settings/settings-center.tsx','components/settings-link.tsx','app/login/auth-screen.tsx','app/account/account-center.tsx','components/account-actions.tsx','app/library-app.tsx','app/study/[courseId]/[chapter]/study-workspace.tsx','components/document-viewer.tsx','components/pdf-viewer.tsx','app/bulk-import/bulk-importer.tsx'];
-for (const file of [...pages, 'app/effort/effort-dashboard.tsx']) {
+for (const file of [...pages, 'app/effort/effort-dashboard.tsx', 'components/study-hour-timeline.tsx', 'components/study-day-timeline.tsx', 'components/reading-workbench.tsx', 'components/study-notes.tsx', 'components/note-editor.tsx', 'components/slide-image-repair.tsx', 'components/achievement-provider.tsx', 'components/achievement-gallery.tsx', 'components/mindmap-viewer.tsx']) {
   const ast = ts.createSourceFile(file, fs.readFileSync(file,'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   function visit(node) {
     if (ts.isCallExpression(node) && node.expression.getText(ast) === 't' && ts.isStringLiteral(node.arguments[0]) && /[\u3400-\u9fff]/.test(node.arguments[0].text)) {

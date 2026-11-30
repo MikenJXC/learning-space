@@ -148,6 +148,12 @@ body {
   .course-matrix th[scope="row"], .course-matrix th[scope="col"]:first-child { padding-inline: 12px; }
 }
 .study-shell { padding-bottom: env(safe-area-inset-bottom); }
+.note-editor {
+  /* Keep text selection/handles, suppress the mobile browser's native callout. */
+  -webkit-touch-callout: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
 .study-header { padding-top: max(8px, env(safe-area-inset-top)); }
 .study-docx-renderer .study-docx-wrapper {
   min-height: 100%;
@@ -189,4 +195,24 @@ body {
   .study-asset-select p { flex-shrink: 0; margin-bottom: 0; }
   .study-asset-select [data-slot="select-trigger"] { flex: 1; }
   .viewer-label { height: 24px; }
+}
+
+@keyframes achievement-toast-life {
+  0% { opacity: 0; transform: translateY(-8px) scale(.98); }
+  6%, 92% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-4px) scale(.99); }
+}
+@keyframes achievement-confetti-fall {
+  0% { opacity: 0; translate: 0 -8px; }
+  15% { opacity: .9; }
+  100% { opacity: 0; translate: 8px 100px; rotate: 160deg; }
+}
+.achievement-toast { animation: achievement-toast-life 4200ms ease both; }
+.achievement-confetti i {
+  position: absolute; top: 0; width: 5px; height: 8px; border-radius: 2px;
+  opacity: 0; animation: achievement-confetti-fall 850ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .achievement-toast { animation: none; }
+  .achievement-confetti { display: none; }
 }

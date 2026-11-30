@@ -181,8 +181,12 @@ async function renderMetafile(buffer: ArrayBuffer, extension: string): Promise<s
   return new XMLSerializer().serializeToString(svg);
 }
 
-export async function preparePptxPreview(buffer: ArrayBuffer): Promise<{ buffer: ArrayBuffer; incomplete: boolean }> {
+export async function preparePptxPreview(buffer: ArrayBuffer): Promise<{ buffer: ArrayBuffer; incomplete: boolean; slideCount: number }> {
   const zip = await JSZip.loadAsync(buffer);
+  // pptx-preview can swallow a slide parsing error and return a partial deck.
+  // The presentation's slide list, rather than the parsed prefix, owns pagination.
+  const presentation = xml(await zip.file("ppt/presentation.xml")!.async("string"));
+  const slideCount = presentation.getElementsByTagNameNS(P, "sldId").length;
   let changed = false, incomplete = false;
   const converted = new Map<string, string>();
   for (const part of Object.keys(zip.files).filter((name) => /^ppt\/(slides|slideLayouts|slideMasters)\/[^/]+\.xml$/.test(name))) {
@@ -227,5 +231,5 @@ export async function preparePptxPreview(buffer: ArrayBuffer): Promise<{ buffer:
       zip.file("[Content_Types].xml", new XMLSerializer().serializeToString(types));
     }
   }
-  return { buffer: changed ? await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE", compressionOptions: { level: 1 } }) : buffer, incomplete };
+  return { buffer: changed ? await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE", compressionOptions: { level: 1 } }) : buffer, incomplete, slideCount };
 }

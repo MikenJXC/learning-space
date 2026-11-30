@@ -9,9 +9,10 @@ export default async function StudyPage({
   params: Promise<{ courseId: string; chapter: string }>;
 }) {
   const route = await params;
-  await requireAccountUser();
+  const user = await requireAccountUser();
   return (
     <StudyWorkspace
+      accountId={user.userId}
       initialCourseId={route.courseId}
       initialChapterNumber={Number(route.chapter)}
     />

@@ -22,6 +22,7 @@ export async function saveReadingProgress(assetId: string, progress: ReadingProg
       body: JSON.stringify({ assetId, ...progress }),
       keepalive: true,
     });
+    if (response.ok) window.dispatchEvent(new Event("learning-progress-saved"));
     return response.ok;
   } catch { return false; }
 }

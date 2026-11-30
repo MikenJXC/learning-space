@@ -74,6 +74,18 @@ export const assets = sqliteTable(
   (table) => [index("assets_chapter_kind_idx").on(table.chapterId, table.kind)],
 );
 
+// A full-slide image replaces only this asset's numbered preview page.
+// The uploaded courseware and reading progress remain independent.
+export const slideImages = sqliteTable("slide_images", {
+  assetId: text("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+  page: integer("page").notNull(),
+  r2Key: text("r2_key").notNull(),
+  mimeType: text("mime_type").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, table => [primaryKey({ columns: [table.assetId, table.page] })]);
+
 // Keep effort history even if a course/file is subsequently removed. Only the
 // owning account is a foreign key; names and chapter numbers are snapshots.
 export const studySessions = sqliteTable("study_sessions", {
@@ -92,4 +104,56 @@ export const studyTicks = sqliteTable("study_ticks", {
   courseId: text("course_id").notNull(),
   assetId: text("asset_id").notNull(),
   activeMs: integer("active_ms").notNull(),
+  firstAt: integer("first_at"),
+  lastAt: integer("last_at"),
 }, table => [primaryKey({ columns: [table.accountId, table.bucketStart] }), index("study_ticks_session_idx").on(table.sessionId)]);
+
+export const studySpans = sqliteTable("study_spans", {
+  accountId: text("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").notNull().references(() => studySessions.id, { onDelete: "cascade" }),
+  number: integer("span_number").notNull(),
+  assetId: text("asset_id").notNull(),
+  firstAt: integer("first_at").notNull(),
+  lastAt: integer("last_at").notNull(),
+}, table => [primaryKey({ columns: [table.accountId, table.sessionId, table.number] }), index("study_spans_account_end_idx").on(table.accountId, table.lastAt)]);
+
+export const notebooks = sqliteTable("notebooks", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+  anchorAssetId: text("anchor_asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+  body: text("body").notNull().default(""),
+  version: integer("version").notNull().default(1),
+  nextNumber: integer("next_number").notNull().default(1),
+  documentIds: text("document_ids"),
+  updatedAt: integer("updated_at").notNull(),
+}, table => [uniqueIndex("notebooks_owner_asset_uq").on(table.accountId, table.anchorAssetId)]);
+
+export const annotations = sqliteTable("annotations", {
+  id: text("id").primaryKey(),
+  notebookId: text("notebook_id").notNull().references(() => notebooks.id, { onDelete: "cascade" }),
+  assetId: text("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),
+  number: integer("number").notNull(),
+  kind: text("kind", { enum: ["highlight", "underline", "ink"] }).notNull(),
+  color: text("color").notNull(),
+  anchor: text("anchor").notNull(),
+  comment: text("comment").notNull().default(""),
+  createdAt: integer("created_at").notNull(),
+}, table => [uniqueIndex("annotations_notebook_number_uq").on(table.notebookId, table.number), index("annotations_asset_idx").on(table.assetId)]);
+
+export const achievementUnlocks = sqliteTable("achievement_unlocks", {
+  accountId: text("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+  achievementId: text("achievement_id").notNull(),
+  unlockedAt: integer("unlocked_at").notNull(),
+  notifiedAt: integer("notified_at"),
+}, table => [primaryKey({ columns: [table.accountId, table.achievementId] })]);
+
+export const mindMapImages = sqliteTable("mind_map_images", {
+  assetId: text("asset_id").primaryKey().references(() => assets.id, { onDelete: "cascade" }),
+  r2Key: text("r2_key").notNull(),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  size: integer("size").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});

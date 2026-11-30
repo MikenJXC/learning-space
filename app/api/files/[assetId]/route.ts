@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
-import { assets, chapters, courses } from "@/db/schema";
+import { assets, chapters, courses, mindMapImages, slideImages } from "@/db/schema";
 import { json, requireApiUser } from "@/lib/auth";
 
 // Delete only the current account's individual asset, never its chapter/course.
@@ -20,7 +20,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ a
   try {
     // R2 deletion is idempotent. Keep the row until storage succeeds so a
     // storage/DB failure can be retried rather than silently orphaning a file.
-    await env.BUCKET.delete(asset.r2Key);
+    const replacements = await db.select({ key: slideImages.r2Key }).from(slideImages).where(eq(slideImages.assetId, asset.id));
+    const maps = await db.select({ key: mindMapImages.r2Key }).from(mindMapImages).where(eq(mindMapImages.assetId, asset.id));
+    const keys = [asset.r2Key, ...replacements.map(image => image.key), ...maps.map(image => image.key)];
+    for (let offset = 0; offset < keys.length; offset += 1000) await env.BUCKET.delete(keys.slice(offset, offset + 1000));
     await db.delete(assets).where(eq(assets.id, asset.id));
     return json({ deleted: asset.id });
   } catch {
